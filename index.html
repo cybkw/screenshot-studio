@@ -1,0 +1,975 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="data:,">
+  <title>截图整理台</title>
+  <style>
+    :root {
+      --ink:#1c322c; --sub:#52665d; --muted:#63786c; --paper:#fffefa;
+      --base:#f4f4ed; --line:#dce3d9; --green:#205748; --wash:#e7efe7;
+      --accent:#d95c44; --shadow:0 10px 28px #243d2910;
+      font: 14px/1.5 'PingFang SC','Microsoft YaHei',system-ui,sans-serif;
+      color:var(--ink); background:var(--base);
+    }
+    *, *::before, *::after { box-sizing:border-box; }
+    body { margin:0; }
+    button, select, input { font:inherit; }
+    button { color:inherit; cursor:pointer; }
+    button:disabled { opacity:.38; cursor:default; }
+    button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--green); outline-offset:3px; }
+    [hidden] { display:none !important; }
+    h1,h2,p { margin:0; }
+    .header { background:var(--paper); border-bottom:1px solid var(--line); }
+    .topbar, main { width:min(1500px,100%); margin:auto; padding-inline:clamp(16px,3.5vw,52px); }
+    .topbar { min-height:65px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .brand { display:flex; align-items:center; gap:11px; font-weight:750; white-space:nowrap; }
+    .brand-icon { position:relative; width:34px; height:34px; border-radius:10px; background:var(--green); }
+    .brand-icon::before, .brand-icon::after { content:''; position:absolute; width:13px; height:11px; border:1.5px solid #e9f4ed; border-radius:2px; }
+    .brand-icon::before { left:8px; top:8px; opacity:.7; }
+    .brand-icon::after { left:13px; top:14px; background:var(--green); }
+    .local { font-size:12px; color:var(--sub); display:flex; align-items:center; gap:8px; }
+    .local::before { content:''; width:7px; height:7px; border-radius:50%; background:#40876e; }
+    main { padding-bottom:28px; }
+    .intro { min-height:140px; display:flex; justify-content:space-between; gap:20px; align-items:center; padding-block:23px; }
+    h1 { font-size:clamp(28px,3vw,43px); line-height:1.22; letter-spacing:-.045em; font-weight:760; }
+    .intro p { margin-top:8px; color:var(--sub); }
+    .button { border:1px solid var(--line); border-radius:9px; background:var(--paper); min-height:38px; padding:7px 12px; font-weight:650; white-space:nowrap; }
+    .button:hover:not(:disabled), .icon-button:hover:not(:disabled) { border-color:#a9bcad; background:#eef3ec; }
+    .primary { background:var(--green); color:#fff; border-color:var(--green); }
+    .primary:hover:not(:disabled) { background:#164538; border-color:#164538; }
+    .add-main { min-height:44px; padding-inline:16px; }
+    .button-symbol { font-size:17px; line-height:1; margin-right:5px; vertical-align:-1px; }
+    .workspace { display:grid; grid-template-columns:minmax(200px,235px) minmax(0,1fr) minmax(225px,270px); gap:16px; align-items:stretch; }
+    .panel { min-width:0; background:var(--paper); border:1px solid var(--line); border-radius:16px; box-shadow:var(--shadow); }
+    .panel-heading { min-height:57px; padding:14px 16px; display:flex; align-items:center; justify-content:space-between; gap:6px; }
+    h2 { font-size:16px; font-weight:750; }
+    .count, .small, .meta { color:var(--muted); font-size:12px; }
+    .count { white-space:nowrap; }
+    .queue { display:flex; flex-direction:column; }
+    .queue-list { list-style:none; padding:3px 10px; margin:0; max-height:424px; overflow:auto; }
+    .queue-row { position:relative; display:flex; align-items:center; border:1px solid transparent; border-radius:10px; margin-bottom:5px; cursor:grab; user-select:none; -webkit-touch-callout:none; }
+    .queue-row.is-selected { background:var(--wash); border-color:#c4d6c7; }
+    .queue-row.is-dragging { opacity:.30; }
+    .queue-row.is-before::after, .queue-row.is-after::after { content:''; position:absolute; z-index:11; inset-inline:0; height:3px; border-radius:2px; background:var(--green); pointer-events:none; }
+    .queue-row.is-before::after { top:-4px; }
+    .queue-row.is-after::after { bottom:-4px; }
+    .queue-row.drag-image { position:fixed; z-index:10; margin:0; border-color:#a9c0b1; background:var(--wash); box-shadow:0 8px 22px #1c322c35; pointer-events:none; }
+    body.sorting, body.sorting .queue-row { cursor:grabbing; user-select:none; }
+    .item { border:0; background:transparent; display:flex; flex:1; gap:8px; min-width:0; align-items:center; text-align:left; padding:7px 38px 7px 6px; border-radius:8px; cursor:inherit; }
+    .item:hover { background:#e8efe58a; }
+    .item-thumb { width:53px; height:39px; border:1px solid #d3dfd4; border-radius:5px; object-fit:cover; background:#f3f5f1; }
+    .item-copy { min-width:0; flex:1; }
+    .item-title { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:670; font-size:12px; }
+    .item .meta { display:block; font-size:10px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .item-remove { position:absolute; top:2px; right:2px; width:31px; height:31px; display:grid; place-items:start center; padding:3px 0 0; border:0; border-radius:7px; background:transparent; color:var(--sub); font:21px/1 system-ui,sans-serif; }
+    .item-remove:hover, .item-remove:focus-visible { color:#9c3125; background:#fae8e1; }
+    .queue-hint { padding:1px 17px 0; }
+    .import-zone { width:calc(100% - 24px); margin:8px 12px 12px; background:#f7f9f3; border:1px dashed #acbfb0; border-radius:10px; min-height:85px; padding:9px 4px; line-height:1.75; }
+    .import-zone:hover, body.file-drag .import-zone { background:#e7f0e7; border-color:#5d8973; }
+    .import-zone strong, .import-zone span { display:block; }
+    .import-zone span { color:var(--muted); font-size:11px; }
+    .icon-button { border:1px solid var(--line); background:var(--paper); border-radius:7px; height:33px; min-width:33px; padding:3px 8px; text-align:center; white-space:nowrap; }
+    .work { display:flex; flex-direction:column; }
+    .work-head { padding:10px 14px; border-bottom:1px solid var(--line); }
+    .tabs { display:flex; gap:4px; }
+    .tab { border:0; background:transparent; color:var(--sub); border-radius:8px; font-weight:690; padding:7px 10px; white-space:nowrap; }
+    .tab[aria-pressed=true] { background:var(--wash); color:var(--green); }
+    .tab:hover { background:#f0f4ed; }
+    .history { display:flex; gap:5px; }
+    .history button { font-size:17px; }
+    .stage { position:relative; flex:1; min-height:438px; background-color:#edf1e9; background-image:radial-gradient(#c4d1c3 1px,transparent 1px); background-size:16px 16px; display:grid; place-items:center; padding:26px; }
+    .editor-frame { position:relative; width:min(100%, var(--max-view,720px)); }
+    .editor-frame canvas { display:block; width:100%; height:auto; background:#fff; border-radius:4px; box-shadow:0 12px 35px #253a3030; touch-action:none; cursor:crosshair; }
+    .empty-stage { text-align:center; color:var(--sub); }
+    .empty-stage strong { display:block; color:var(--ink); font-size:16px; margin-bottom:4px; }
+    .large-preview { height:438px; width:100%; overflow:auto; text-align:center; }
+    .large-preview canvas { vertical-align:top; max-width:100%; height:auto; box-shadow:0 8px 24px #253a3030; }
+    .tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; padding:10px 12px; border-top:1px solid var(--line); }
+    .tool { display:inline-flex; align-items:center; gap:5px; font-size:13px; min-height:34px; }
+    .tool[aria-pressed=true] { background:var(--wash); border-color:#b5cbb9; color:var(--green); }
+    .tool-shape { display:inline-block; width:12px; height:10px; border:1.6px solid currentColor; border-radius:2px; }
+    .tool-shape.filled { background:currentColor; }
+    .editor-status { display:flex; align-items:center; justify-content:space-between; gap:7px; min-height:36px; padding:6px 12px; border-top:1px solid var(--line); }
+    .editor-status span { min-width:0; }
+    #current-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .output { display:flex; flex-direction:column; padding-bottom:14px; }
+    .preview-well { min-height:155px; margin:0 13px 11px; display:grid; place-items:center; background:#edf1e9; border:1px solid #e0e7dc; border-radius:10px; overflow:hidden; text-align:center; padding:10px; }
+    .preview-well canvas { max-width:100%; max-height:135px; object-fit:contain; box-shadow:0 4px 12px #253a3030; }
+    .settings { display:grid; gap:9px; padding:0 13px; }
+    .setting { min-width:0; display:grid; grid-template-columns:54px minmax(0,1fr); gap:6px; align-items:center; font-size:12px; }
+    .setting label, .setting-label { color:var(--sub); }
+    select { min-width:0; width:100%; min-height:34px; background:#fffefa; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:4px 6px; }
+    .formats { display:flex; gap:4px; }
+    .formats .button { flex:1; font-size:12px; min-height:34px; padding-block:4px; }
+    .formats .button[aria-pressed=true] { color:var(--green); background:var(--wash); border-color:#bbd0bf; }
+    .export { margin: auto 13px 0; padding-top:13px; }
+    .export button { width:100%; min-height:43px; }
+    .export p { min-height:20px; margin-top:6px; text-align:center; font-variant-numeric:tabular-nums; }
+    .statusline { display:flex; justify-content:space-between; gap:10px; padding:12px 2px 0; }
+    #notice[data-tone=error] { color:#9c3125; }
+    .shortcuts { flex:none; }
+    @media (max-width:1050px) {
+      .workspace { grid-template-columns: minmax(172px,195px) minmax(0,1fr) minmax(178px,210px); gap:10px; }
+      .stage { padding:16px; min-height:360px; }
+      .large-preview { height:350px; }
+    }
+    @media (max-width:820px) {
+      .workspace { grid-template-columns: 1fr 1fr; }
+      .work { grid-column:1/-1; }
+      .output { grid-column:2; grid-row:1; }
+      .stage { min-height:320px; }
+      .queue-list { max-height:264px; }
+    }
+    @media (max-width:540px) {
+      .topbar { min-height:55px; }
+      .intro { min-height:0; padding-block:20px; gap:6px; }
+      .intro p { font-size:12px; }
+      .add-main { min-height:39px; padding-inline:9px; font-size:12px; }
+      .workspace { grid-template-columns:minmax(0,1fr); }
+      .queue, .work, .output { grid-column:auto; grid-row:auto; }
+      .queue-list { max-height:179px; padding-inline:8px; }
+      .item { gap:8px; padding-right:44px; }
+      .item-thumb { width:49px; height:35px; }
+      .item-remove { width:38px; height:38px; }
+      .import-zone { min-height:0; padding:5px; }
+      .import-zone strong, .import-zone span { display:inline; }
+      .import-zone span { margin-left:5px; }
+      .panel-heading { min-height:45px; padding-block:8px; }
+      .stage { padding:10px; min-height:240px; }
+      .large-preview { height:340px; }
+      .tools { gap:4px; padding-inline:6px; }
+      .tool { padding-inline:7px; }
+      .editor-status { flex-wrap:wrap; gap:4px; }
+      .shortcuts { display:none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="topbar">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"></span>截图整理台</div>
+      <div class="local">离线处理 · 图片留在本机</div>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <div><h1>把截图整理成一张图</h1><p>排顺序，遮住隐私，标出重点。</p></div>
+      <button type="button" class="button primary add-main" data-import><span class="button-symbol" aria-hidden="true">＋</span>添加截图</button>
+    </div>
+    <input id="files" type="file" accept="image/*" multiple hidden>
+    <div class="workspace">
+      <section class="panel queue" aria-labelledby="queue-title">
+        <div class="panel-heading"><h2 id="queue-title">截图队列</h2><span class="count" id="image-count"></span></div>
+        <ol class="queue-list" id="queue" aria-label="截图顺序" aria-describedby="queue-hint"></ol>
+        <p class="small queue-hint" id="queue-hint">长按卡片，上下拖动排序</p>
+        <button type="button" class="import-zone" data-import><strong>拖入或点击添加</strong><span>也可直接粘贴截图</span></button>
+      </section>
+      <section class="panel work" aria-label="编辑工作台">
+        <div class="panel-heading work-head">
+          <div class="tabs" aria-label="工作台视图">
+            <button type="button" class="tab" id="edit-view" aria-pressed="true">编辑截图</button>
+            <button type="button" class="tab" id="preview-view" aria-pressed="false">长图预览</button>
+          </div>
+          <div class="history" aria-label="编辑历史">
+            <button type="button" class="icon-button" id="undo" title="撤销（Ctrl+Z）" aria-label="撤销">↶</button>
+            <button type="button" class="icon-button" id="redo" title="重做（Ctrl+Shift+Z）" aria-label="重做">↷</button>
+          </div>
+        </div>
+        <div class="stage" id="stage">
+          <div class="editor-frame" id="editor-frame"><canvas id="editor" aria-label="截图编辑区"></canvas></div>
+          <div class="large-preview" id="large-preview" tabindex="0" aria-label="滚动查看长图" hidden><canvas id="large-canvas" aria-label="长图预览"></canvas></div>
+          <div class="empty-stage" id="empty-stage" hidden><strong>添加一张截图开始编辑</strong><p>支持拖入图片、粘贴截图或选取文件</p></div>
+        </div>
+        <div class="tools" id="tools" aria-label="标注工具">
+          <button type="button" class="button tool" data-tool="cover" aria-pressed="true"><span class="tool-shape filled" aria-hidden="true"></span>实色打码</button>
+          <button type="button" class="button tool" data-tool="arrow" aria-pressed="false"><span aria-hidden="true">↗</span>箭头</button>
+          <button type="button" class="button tool" data-tool="box" aria-pressed="false"><span class="tool-shape" aria-hidden="true"></span>框选</button>
+          <button type="button" class="button tool" id="clear-marks">清除标注</button>
+        </div>
+        <div class="editor-status small"><span id="current-name"></span><span id="tool-hint">在截图上拖动，遮住要隐藏的区域</span></div>
+      </section>
+      <section class="panel output" aria-labelledby="output-title">
+        <div class="panel-heading"><h2 id="output-title">成品设置</h2><span class="small">纵向拼接</span></div>
+        <div class="preview-well">
+          <canvas id="mini-canvas" aria-label="成品缩略图"></canvas><span class="small" id="mini-empty" hidden>添加截图后预览</span>
+        </div>
+        <div class="settings">
+          <div class="setting"><label for="width">导出宽度</label><select id="width"><option value="720">720 像素</option><option value="1080" selected>1080 像素</option><option value="1440">1440 像素</option><option value="original">最宽原图</option></select></div>
+          <div class="setting"><label for="gap">图片间距</label><select id="gap"><option value="0">无间距</option><option value="12" selected>12 像素</option><option value="24">24 像素</option><option value="48">48 像素</option></select></div>
+          <div class="setting"><label for="background">底色</label><select id="background"><option value="#ffffff">白色</option><option value="#eaeee8">浅灰绿</option><option value="#202723">深灰</option></select></div>
+          <div class="setting"><span class="setting-label" id="format-label">文件格式</span><div class="formats" role="group" aria-labelledby="format-label"><button type="button" class="button" data-format="png" aria-pressed="true">PNG</button><button type="button" class="button" data-format="jpg" aria-pressed="false">JPG</button></div></div>
+        </div>
+        <div class="export">
+          <button type="button" class="button primary" id="export"><span class="button-symbol" aria-hidden="true">↓</span>导出长图</button>
+          <p class="small" id="size" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+    <div class="statusline small"><p id="notice" role="status"></p><span class="shortcuts">Ctrl / ⌘ + Z 撤销</span></div>
+  </main>
+  <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const editor = $('editor');
+    const queue = $('queue');
+    const files = $('files');
+    const toolButtons = [...document.querySelectorAll('[data-tool]')];
+    const formatButtons = [...document.querySelectorAll('[data-format]')];
+    const settings = { width: $('width'), gap: $('gap'), background: $('background') };
+    const limits = { items: 30, sourcePixels: 48_000_000, historyPixels: 64_000_000, outputPixels: 24_000_000, edge: 16_000 };
+    const toolHints = {
+      cover: '在截图上拖动，遮住要隐藏的区域',
+      arrow: '从箭尾拖到要指向的位置',
+      box: '拖出矩形，框出要强调的位置'
+    };
+    const state = {
+      items: [], selected: null, demo: true, tool: 'cover', view: 'edit', format: 'png',
+      undo: [], redo: [], drawing: null, exporting: false
+    };
+    let nextId = 0;
+    let imports = Promise.resolve();
+    let sortGesture = null;
+    let suppressSortClick = false;
+
+    function say(message, tone = '') {
+      $('notice').textContent = message;
+      $('notice').dataset.tone = tone;
+    }
+
+    function canvasSize(canvas, width, height) {
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      return canvas.getContext('2d');
+    }
+
+    function selectedItem() {
+      return state.items.find(item => item.id === state.selected);
+    }
+
+    function makeItem(bitmap, name, marks = []) {
+      const thumb = document.createElement('canvas');
+      thumb.width = 106;
+      thumb.height = 76;
+      const context = thumb.getContext('2d');
+      const scale = Math.min(106 / bitmap.width, 76 / bitmap.height);
+      const width = bitmap.width * scale;
+      const height = bitmap.height * scale;
+      context.fillStyle = '#e9eee7';
+      context.fillRect(0, 0, 106, 76);
+      context.drawImage(bitmap, (106 - width) / 2, (76 - height) / 2, width, height);
+      return { id: ++nextId, bitmap, name, thumb: thumb.toDataURL(), marks };
+    }
+
+    function snapshot() {
+      return { items: state.items, selected: state.selected, demo: state.demo };
+    }
+
+    function pruneHistory() {
+      const bitmaps = new Set(state.items.map(item => item.bitmap));
+      let pixels = state.items.reduce((total, item) => total + item.bitmap.width * item.bitmap.height, 0);
+      while (state.undo.length > 20) state.undo.shift();
+      for (let index = state.undo.length - 1; index >= 0; index--) {
+        for (const { bitmap } of state.undo[index].items) {
+          if (bitmaps.has(bitmap)) continue;
+          bitmaps.add(bitmap);
+          pixels += bitmap.width * bitmap.height;
+        }
+        if (pixels <= limits.historyPixels) continue;
+        state.undo.splice(0, index + 1);
+        break;
+      }
+    }
+
+    function changeItems(items, selected = state.selected, demo = state.demo) {
+      state.undo.push(snapshot());
+      state.redo = [];
+      Object.assign(state, { items, selected, demo });
+      pruneHistory();
+      render();
+    }
+
+    function restoreHistory(from, to) {
+      if (!state[from].length) return;
+      cancelDrawing();
+      state[to].push(snapshot());
+      Object.assign(state, state[from].pop());
+      render();
+      say(from === 'undo' ? '已撤销' : '已重做');
+    }
+
+    function renderQueue() {
+      endSort();
+      const focusedId = document.activeElement?.dataset.select;
+      const previousScroll = queue.scrollTop;
+      const rows = state.items.map((item, index) => {
+        const row = document.createElement('li');
+        row.className = 'queue-row';
+        row.dataset.id = item.id;
+        row.classList.toggle('is-selected', item.id === state.selected);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'item';
+        button.dataset.select = item.id;
+        button.title = item.name;
+        button.setAttribute('aria-pressed', item.id === state.selected);
+        button.setAttribute('aria-keyshortcuts', 'Alt+ArrowUp Alt+ArrowDown');
+        const thumbnail = document.createElement('img');
+        thumbnail.alt = '';
+        thumbnail.className = 'item-thumb';
+        thumbnail.draggable = false;
+        // A redacted image never uses the unmarked thumbnail in the queue.
+        thumbnail.src = item.marks.some(mark => mark.type === 'cover') ? markedThumb(item) : item.thumb;
+        const copy = document.createElement('span');
+        copy.className = 'item-copy';
+        const title = document.createElement('span');
+        title.className = 'item-title';
+        title.textContent = item.name;
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        meta.textContent = `${index + 1} · ${item.bitmap.width} × ${item.bitmap.height}`;
+        copy.append(title, meta);
+        button.append(thumbnail, copy);
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'item-remove';
+        remove.dataset.remove = item.id;
+        remove.title = '移除截图';
+        remove.setAttribute('aria-label', `移除 ${item.name}`);
+        remove.textContent = '×';
+        row.append(button, remove);
+        return row;
+      });
+      queue.replaceChildren(...rows);
+      queue.scrollTop = previousScroll;
+      if (focusedId) queue.querySelector(`[data-select="${focusedId}"]`)?.focus({ preventScroll: true });
+      $('queue-hint').hidden = state.items.length < 2;
+      $('image-count').textContent = state.items.length && state.demo ? `${state.items.length} 张示例` : `${state.items.length} 张`;
+    }
+
+    function markedThumb(item) {
+      const thumb = document.createElement('canvas');
+      const context = canvasSize(thumb, 106, 76);
+      const scale = Math.min(106 / item.bitmap.width, 76 / item.bitmap.height);
+      const width = Math.max(1, Math.round(item.bitmap.width * scale));
+      const height = Math.max(1, Math.round(item.bitmap.height * scale));
+      context.fillStyle = '#e9eee7';
+      context.fillRect(0, 0, 106, 76);
+      paintImage(context, item, Math.floor((106 - width) / 2), Math.floor((76 - height) / 2), width, height);
+      return thumb.toDataURL();
+    }
+
+    function paintImage(context, item, x, y, width, height, draft, source = item.bitmap, background = '#ffffff') {
+      context.save();
+      context.beginPath();
+      context.rect(x, y, width, height);
+      context.clip();
+      context.fillStyle = background;
+      context.fillRect(x, y, width, height);
+      context.drawImage(source, x, y, width, height);
+      const marks = draft ? [...item.marks, draft] : item.marks;
+      const scaleX = width / item.bitmap.width;
+      const scaleY = height / item.bitmap.height;
+      const line = Math.max(1, Math.min(width, height) * .009);
+      context.strokeStyle = '#de5541';
+      context.fillStyle = '#de5541';
+      context.lineWidth = line;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      for (const mark of marks) {
+        if (mark.type === 'cover') continue;
+        const x1 = x + mark.start.x * scaleX;
+        const y1 = y + mark.start.y * scaleY;
+        const x2 = x + mark.end.x * scaleX;
+        const y2 = y + mark.end.y * scaleY;
+        if (mark.type === 'box') {
+          context.strokeRect(x1, y1, x2 - x1, y2 - y1);
+          continue;
+        }
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const head = Math.min(line * 3.6, Math.hypot(x2 - x1, y2 - y1) * .48);
+        context.beginPath();
+        context.moveTo(x1, y1);
+        context.lineTo(x2, y2);
+        context.stroke();
+        context.beginPath();
+        context.moveTo(x2, y2);
+        context.lineTo(x2 - head * Math.cos(angle - .48), y2 - head * Math.sin(angle - .48));
+        context.lineTo(x2 - head * Math.cos(angle + .48), y2 - head * Math.sin(angle + .48));
+        context.closePath();
+        context.fill();
+      }
+      // Cover the outermost pixels too and keep all annotations underneath the opaque blocks.
+      context.fillStyle = '#192420';
+      for (const { type, start, end } of marks) {
+        if (type !== 'cover') continue;
+        const left = Math.floor(x + Math.min(start.x, end.x) * scaleX);
+        const top = Math.floor(y + Math.min(start.y, end.y) * scaleY);
+        const right = Math.ceil(x + Math.max(start.x, end.x) * scaleX);
+        const bottom = Math.ceil(y + Math.max(start.y, end.y) * scaleY);
+        context.fillRect(left, top, right - left, bottom - top);
+      }
+      context.restore();
+    }
+
+    function drawEditor() {
+      const item = selectedItem();
+      if (!item || state.view !== 'edit') return;
+      const { width, height } = item.bitmap;
+      const scale = Math.min(1, 1440 / Math.max(width, height));
+      const viewWidth = Math.max(1, Math.round(width * scale));
+      const viewHeight = Math.max(1, Math.round(height * scale));
+      // Fit tall phone screenshots while keeping wide screenshots readable.
+      $('editor-frame').style.setProperty('--max-view', `${Math.min(960, 410 * viewWidth / viewHeight)}px`);
+      const context = canvasSize(editor, viewWidth, viewHeight);
+      paintImage(context, item, 0, 0, viewWidth, viewHeight, state.drawing?.mark);
+    }
+
+    function getLayout(items = state.items) {
+      if (!items.length) return null;
+      const width = settings.width.value === 'original'
+        ? Math.max(...items.map(item => item.bitmap.width))
+        : Number(settings.width.value);
+      const gap = Number(settings.gap.value);
+      const heights = items.map(item => width * item.bitmap.height / item.bitmap.width);
+      const rawHeight = heights.reduce((sum, height) => sum + height, 0) + gap * (items.length - 1);
+      const reserve = items.length * 2;
+      const scale = Math.min(1, limits.edge / width, (limits.edge - reserve) / rawHeight,
+        Math.sqrt((limits.outputPixels - reserve * limits.edge) / (width * rawHeight)));
+      return {
+        width: Math.max(1, Math.floor(width * scale)),
+        heights: heights.map(height => Math.max(1, Math.round(height * scale))),
+        gap: Math.round(gap * scale), reduced: scale < 1,
+        background: settings.background.value
+      };
+    }
+
+    function paintStack(canvas, items, layout, maxWidth = layout.width, maxHeight = limits.edge, coverBeforeScaling = false) {
+      const fullHeight = layout.heights.reduce((sum, height) => sum + height, 0) + layout.gap * (items.length - 1);
+      const scale = Math.min(1, maxWidth / layout.width, maxHeight / fullHeight);
+      const width = Math.max(1, Math.round(layout.width * scale));
+      const height = Math.max(1, Math.round(fullHeight * scale));
+      const context = canvasSize(canvas, width, height);
+      context.fillStyle = layout.background;
+      context.fillRect(0, 0, width, height);
+      let y = 0;
+      const scratch = coverBeforeScaling ? document.createElement('canvas') : null;
+      try {
+        items.forEach((item, index) => {
+          const top = Math.round(y * scale);
+          const bottom = Math.round((y + layout.heights[index]) * scale);
+          y += layout.heights[index] + layout.gap;
+          if (bottom <= top) return;
+          const covers = scratch && item.marks.filter(mark => mark.type === 'cover');
+          let source = item.bitmap;
+          if (covers?.length) {
+            // Remove covered source pixels before resizing can interpolate them at the edges.
+            const original = canvasSize(scratch, source.width, source.height);
+            paintImage(original, { ...item, marks: covers }, 0, 0, source.width, source.height, undefined, source, layout.background);
+            source = scratch;
+          }
+          paintImage(context, item, 0, top, width, bottom - top, undefined, source, layout.background);
+        });
+      } finally {
+        if (scratch) scratch.width = scratch.height = 1;
+      }
+      return fullHeight;
+    }
+
+    function renderOutput() {
+      const layout = getLayout();
+      $('mini-canvas').hidden = !layout;
+      $('mini-empty').hidden = Boolean(layout);
+      $('export').disabled = !layout || state.exporting;
+      if (!layout) {
+        $('size').textContent = '';
+        return;
+      }
+      const height = paintStack($('mini-canvas'), state.items, layout, 220, 135);
+      if (state.view === 'preview') paintStack($('large-canvas'), state.items, layout, 720, 11000);
+      $('size').textContent = `${layout.width} × ${height} 像素${layout.reduced ? ' · 已缩小以便导出' : ''}`;
+    }
+
+    function render() {
+      const item = selectedItem();
+      const editing = state.view === 'edit';
+      renderQueue();
+      $('editor-frame').hidden = !item || !editing;
+      $('large-preview').hidden = !state.items.length || editing;
+      $('empty-stage').hidden = Boolean(state.items.length);
+      $('tools').hidden = !editing;
+      $('undo').disabled = !state.undo.length;
+      $('redo').disabled = !state.redo.length;
+      $('clear-marks').disabled = !item?.marks.length;
+      $('edit-view').setAttribute('aria-pressed', editing);
+      $('preview-view').setAttribute('aria-pressed', !editing);
+      $('current-name').textContent = editing ? (item?.name || '尚未添加截图') : '长图预览';
+      $('tool-hint').textContent = editing ? (item ? toolHints[state.tool] : '') : (item ? '滚动查看完整拼接结果' : '');
+      for (const button of toolButtons) {
+        button.disabled = !item;
+        button.setAttribute('aria-pressed', state.tool === button.dataset.tool);
+      }
+      drawEditor();
+      renderOutput();
+    }
+
+    function selectItem(id) {
+      cancelDrawing();
+      state.selected = id;
+      state.view = 'edit';
+      render();
+    }
+
+    function moveItem(id, target) {
+      const index = state.items.findIndex(item => item.id === id);
+      if (index < 0 || target < 0 || target >= state.items.length || index === target) return;
+      cancelDrawing();
+      const items = [...state.items];
+      const [item] = items.splice(index, 1);
+      items.splice(target, 0, item);
+      changeItems(items);
+      say(`已移到第 ${target + 1} 张`);
+    }
+
+    function removeItem(id) {
+      const index = state.items.findIndex(item => item.id === id);
+      if (index < 0) return;
+      cancelDrawing();
+      const items = state.items.filter(item => item.id !== id);
+      const neighbor = (items[index] || items[index - 1])?.id;
+      const wasFocused = Number(document.activeElement?.dataset.remove) === id;
+      changeItems(items, id === state.selected ? (neighbor ?? null) : state.selected);
+      if (wasFocused) {
+        const next = neighbor ? queue.querySelector(`[data-select="${neighbor}"]`) : document.querySelector('.import-zone');
+        next?.focus();
+      }
+      say('已从队列移除，可撤销');
+    }
+
+    function updateMarks(item, marks) {
+      changeItems(state.items.map(entry => entry.id === item.id ? { ...entry, marks } : entry));
+    }
+
+    function editorPoint(event, item) {
+      const rect = editor.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * item.bitmap.width,
+        y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) * item.bitmap.height
+      };
+    }
+
+    function cancelDrawing() {
+      if (!state.drawing) return;
+      const { pointer } = state.drawing;
+      state.drawing = null;
+      if (editor.hasPointerCapture(pointer)) editor.releasePointerCapture(pointer);
+      drawEditor();
+    }
+
+    editor.addEventListener('pointerdown', event => {
+      const item = selectedItem();
+      if (!item || state.drawing || event.button !== 0) return;
+      const point = editorPoint(event, item);
+      state.drawing = { pointer: event.pointerId, id: item.id, mark: { type: state.tool, start: point, end: point } };
+      editor.setPointerCapture(event.pointerId);
+    });
+    editor.addEventListener('pointermove', event => {
+      if (state.drawing?.pointer !== event.pointerId) return;
+      state.drawing.mark.end = editorPoint(event, selectedItem());
+      drawEditor();
+    });
+    editor.addEventListener('pointerup', event => {
+      const drawing = state.drawing;
+      if (drawing?.pointer !== event.pointerId) return;
+      const item = selectedItem();
+      const mark = drawing.mark;
+      mark.end = editorPoint(event, item);
+      cancelDrawing();
+      const dx = Math.abs(mark.end.x - mark.start.x);
+      const dy = Math.abs(mark.end.y - mark.start.y);
+      if (mark.type === 'arrow' ? Math.hypot(dx, dy) < 2 : dx < 1 || dy < 1) return;
+      updateMarks(item, [...item.marks, mark]);
+      say(mark.type === 'cover' ? '已添加实色打码' : '已添加标注');
+    });
+    for (const eventName of ['pointercancel', 'lostpointercapture']) {
+      editor.addEventListener(eventName, event => {
+        if (state.drawing?.pointer === event.pointerId) cancelDrawing();
+      });
+    }
+
+    function acceptImages(incoming) {
+      const upload = Array.from(incoming);
+      if (!upload.length) return;
+      imports = imports.then(() => addImages(upload)).catch(() => say('导入失败，请重新选取截图。', 'error'));
+    }
+
+    async function addImages(incoming) {
+      const newItems = [];
+      const errors = [];
+      say('正在读取图片…');
+      // Decode sequentially to avoid allocating several full-size originals at once.
+      for (const file of incoming) {
+        const originals = state.demo ? [] : state.items;
+        if (originals.length + newItems.length >= limits.items) {
+          errors.push(`最多同时整理 ${limits.items} 张`);
+          break;
+        }
+        const name = file.name || '粘贴的截图';
+        const supported = /^image\/(?:png|jpeg|webp|gif|bmp|avif|x-ms-bmp)$/i.test(file.type)
+          || ((!file.type || file.type === 'application/octet-stream') && /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(name));
+        if (!supported) {
+          errors.push(`${name} 格式不支持`);
+          continue;
+        }
+        try {
+          const bitmap = await createImageBitmap(file);
+          const current = state.demo ? newItems : [...state.items, ...newItems];
+          const pixels = current.reduce((sum, item) => sum + item.bitmap.width * item.bitmap.height, 0);
+          if (Math.max(bitmap.width, bitmap.height) > limits.edge || pixels + bitmap.width * bitmap.height > limits.sourcePixels) {
+            bitmap.close();
+            errors.push(`${name} 超出本次可处理的图片尺寸`);
+            continue;
+          }
+          newItems.push(makeItem(bitmap, name));
+        } catch {
+          errors.push(`${name} 无法读取`);
+        }
+      }
+      if (newItems.length) {
+        cancelDrawing();
+        const originals = state.demo ? [] : state.items;
+        state.view = 'edit';
+        changeItems([...originals, ...newItems], newItems[0].id, false);
+      }
+      const extra = errors.length > 2 ? `等 ${errors.length} 项` : '';
+      const message = [`${newItems.length ? `已添加 ${newItems.length} 张截图` : '未添加截图'}`, ...errors.slice(0, 2)].join(' · ');
+      say(message + extra, errors.length ? 'error' : '');
+    }
+
+    async function exportStack() {
+      const layout = getLayout();
+      if (!layout || state.exporting) return;
+      if (state.drawing) return;
+      const items = state.items;
+      const format = state.format;
+      state.exporting = true;
+      $('export').disabled = true;
+      say('正在生成长图…');
+      const canvas = document.createElement('canvas');
+      try {
+        const height = paintStack(canvas, items, layout, layout.width, limits.edge, true);
+        const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, .94));
+        if (!blob || blob.type !== mime) throw new Error('无法编码图片');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `截图长图-${layout.width}x${height}.${format}`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 30_000);
+        say(`已生成 ${format.toUpperCase()} 长图（${layout.width} × ${height}）`);
+      } catch {
+        say('导出失败，请尝试较小的宽度或减少截图。', 'error');
+      } finally {
+        canvas.width = canvas.height = 1;
+        state.exporting = false;
+        $('export').disabled = !state.items.length;
+      }
+    }
+
+    document.querySelectorAll('[data-import]').forEach(button => button.addEventListener('click', () => files.click()));
+    files.addEventListener('change', () => {
+      acceptImages(files.files);
+      files.value = '';
+    });
+    document.addEventListener('paste', event => {
+      const pictures = Array.from(event.clipboardData?.files || []).filter(file => file.type.startsWith('image/'));
+      if (!pictures.length) return;
+      event.preventDefault();
+      acceptImages(pictures);
+    });
+    function fileDrag(event) {
+      return Array.from(event.dataTransfer?.types || []).includes('Files');
+    }
+
+    window.addEventListener('dragover', event => {
+      if (!fileDrag(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      document.body.classList.add('file-drag');
+    });
+    window.addEventListener('dragleave', event => {
+      if (!event.relatedTarget || !document.body.contains(event.relatedTarget)) document.body.classList.remove('file-drag');
+    });
+    window.addEventListener('drop', event => {
+      document.body.classList.remove('file-drag');
+      if (!fileDrag(event)) return;
+      event.preventDefault();
+      acceptImages(event.dataTransfer.files);
+    });
+    queue.addEventListener('click', event => {
+      if (suppressSortClick && event.detail !== 0) {
+        suppressSortClick = false;
+        event.preventDefault();
+        return;
+      }
+      const remove = event.target.closest('[data-remove]');
+      if (remove) {
+        removeItem(Number(remove.dataset.remove));
+        return;
+      }
+      const button = event.target.closest('[data-select]');
+      if (button) selectItem(Number(button.dataset.select));
+    });
+    queue.addEventListener('keydown', event => {
+      const button = event.target.closest('[data-select]');
+      if (!button || !event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+      event.preventDefault();
+      const id = Number(button.dataset.select);
+      const index = state.items.findIndex(item => item.id === id);
+      moveItem(id, index + (event.key === 'ArrowUp' ? -1 : 1));
+      queue.querySelector(`[data-select="${id}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+    function endSort() {
+      const gesture = sortGesture;
+      if (!gesture) return;
+      sortGesture = null;
+      clearTimeout(gesture.timer);
+      if (!gesture.ghost) return;
+      suppressSortClick = true;
+      cancelAnimationFrame(gesture.frame);
+      gesture.ghost.remove();
+      gesture.row.classList.remove('is-dragging');
+      gesture.marked?.classList.remove('is-before', 'is-after');
+      document.body.classList.remove('sorting');
+    }
+
+    function updateSortTarget(gesture) {
+      if (!gesture.moving) return;
+      const { top, bottom } = queue.getBoundingClientRect();
+      const y = Math.max(top + 1, Math.min(bottom - 1, gesture.y));
+      let slot = gesture.rows.findIndex(row => {
+        const bounds = row.getBoundingClientRect();
+        return y < bounds.top + bounds.height / 2;
+      });
+      if (slot < 0) slot = gesture.rows.length;
+      const target = slot > gesture.from ? slot - 1 : slot;
+      if (target === gesture.target) return;
+      gesture.marked?.classList.remove('is-before', 'is-after');
+      gesture.target = target;
+      gesture.marked = target === gesture.from ? null : gesture.rows[target];
+      gesture.marked?.classList.add(target < gesture.from ? 'is-before' : 'is-after');
+    }
+
+    function sortFrame(gesture) {
+      gesture.ghost.style.top = `${gesture.y - gesture.offset}px`;
+      if (gesture.moving) {
+        const { top, bottom, height } = queue.getBoundingClientRect();
+        const edge = Math.min(32, height / 4);
+        if (gesture.y < top + edge) queue.scrollTop -= Math.min(13, Math.ceil((top + edge - gesture.y) / 3));
+        if (gesture.y > bottom - edge) queue.scrollTop += Math.min(13, Math.ceil((gesture.y - bottom + edge) / 3));
+        updateSortTarget(gesture);
+      }
+      gesture.frame = requestAnimationFrame(() => sortFrame(gesture));
+    }
+
+    function beginSort(gesture) {
+      if (sortGesture !== gesture) return;
+      const bounds = gesture.row.getBoundingClientRect();
+      gesture.offset = gesture.startY - bounds.top;
+      const ghost = document.createElement('div');
+      ghost.className = 'queue-row drag-image';
+      ghost.inert = true;
+      ghost.setAttribute('aria-hidden', 'true');
+      ghost.append(gesture.row.querySelector('.item').cloneNode(true));
+      ghost.style.left = `${bounds.left}px`;
+      ghost.style.width = `${bounds.width}px`;
+      gesture.ghost = ghost;
+      gesture.row.classList.add('is-dragging');
+      document.body.append(ghost);
+      document.body.classList.add('sorting');
+      sortFrame(gesture);
+    }
+
+    queue.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0 || sortGesture) return;
+      suppressSortClick = false;
+      if (event.target.closest('[data-remove]')) return;
+      const row = event.target.closest('.queue-row');
+      if (!row || state.items.length < 2) return;
+      const rows = Array.from(queue.children);
+      const from = rows.indexOf(row);
+      const gesture = {
+        pointer: event.pointerId, row, rows, from, target: from,
+        startX: event.clientX, startY: event.clientY, y: event.clientY
+      };
+      sortGesture = gesture;
+      gesture.timer = setTimeout(() => beginSort(gesture), 320);
+    });
+    queue.addEventListener('touchmove', event => {
+      // Preserve native swiping until a hold actually starts a sort.
+      if (sortGesture?.ghost && event.cancelable) event.preventDefault();
+    }, { passive: false });
+    window.addEventListener('pointermove', event => {
+      const gesture = sortGesture;
+      if (gesture?.pointer !== event.pointerId) return;
+      gesture.y = event.clientY;
+      if (gesture.ghost) {
+        gesture.moving ||= Math.abs(gesture.y - gesture.startY) > 5;
+      } else if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) > 9) {
+        suppressSortClick = true;
+        endSort();
+      }
+    });
+    window.addEventListener('pointerup', event => {
+      const gesture = sortGesture;
+      if (gesture?.pointer !== event.pointerId) return;
+      if (!gesture.ghost) {
+        endSort();
+        return;
+      }
+      gesture.y = event.clientY;
+      gesture.moving ||= Math.abs(gesture.y - gesture.startY) > 5;
+      updateSortTarget(gesture);
+      endSort();
+      moveItem(Number(gesture.row.dataset.id), gesture.target);
+    });
+    window.addEventListener('pointercancel', event => {
+      if (sortGesture?.pointer === event.pointerId) endSort();
+    });
+    window.addEventListener('blur', endSort);
+    queue.addEventListener('contextmenu', event => {
+      if (sortGesture && sortGesture.row.contains(event.target)) event.preventDefault();
+    });
+    $('undo').addEventListener('click', () => restoreHistory('undo', 'redo'));
+    $('redo').addEventListener('click', () => restoreHistory('redo', 'undo'));
+    $('clear-marks').addEventListener('click', () => {
+      const item = selectedItem();
+      if (!item?.marks.length) return;
+      cancelDrawing();
+      updateMarks(item, []);
+      say('已清除本张标注，可撤销');
+    });
+    for (const button of toolButtons) {
+      button.addEventListener('click', () => {
+        cancelDrawing();
+        state.tool = button.dataset.tool;
+        render();
+      });
+    }
+    for (const view of ['edit', 'preview']) {
+      $(`${view}-view`).addEventListener('click', () => {
+        cancelDrawing();
+        state.view = view;
+        render();
+      });
+    }
+    for (const control of Object.values(settings)) control.addEventListener('change', renderOutput);
+    for (const button of formatButtons) {
+      button.addEventListener('click', () => {
+        state.format = button.dataset.format;
+        for (const format of formatButtons) format.setAttribute('aria-pressed', format === button);
+      });
+    }
+    $('export').addEventListener('click', exportStack);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        cancelDrawing();
+        endSort();
+      }
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.target.closest?.('input,select,textarea,[contenteditable=true]')) return;
+      const key = event.key.toLowerCase();
+      if (key !== 'z' && key !== 'y') return;
+      event.preventDefault();
+      if (event.shiftKey || key === 'y') restoreHistory('redo', 'undo');
+      else restoreHistory('undo', 'redo');
+    });
+
+    // Sample screenshots are drawn locally and exercise the same renderer as imported files.
+    function sampleScreenshot(step) {
+      const canvas = document.createElement('canvas');
+      const context = canvasSize(canvas, 1000, 650);
+      function block(x, y, w, h, color, radius = 8) {
+        context.fillStyle = color;
+        context.beginPath();
+        context.roundRect(x, y, w, h, radius);
+        context.fill();
+      }
+      function text(value, x, y, size = 20, color = '#20372f', weight = 500) {
+        context.fillStyle = color;
+        context.font = `${weight} ${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+        context.fillText(value, x, y);
+      }
+      function rule(y) { block(211, y, 754, 1, '#e4eae5', 0); }
+      block(0, 0, 1000, 650, '#fffefa', 0);
+      block(0, 0, 1000, 58, '#f0f4ef', 0);
+      for (const [i, color] of ['#df8a79', '#e0b763', '#8aa994'].entries()) block(22 + 19 * i, 23, 10, 10, color, 5);
+      text('资料管理', 450, 35, 15, '#586c62', 650);
+      block(0, 58, 180, 592, '#f6f8f3', 0);
+      text('团队空间', 22, 112, 17, '#53685d', 700);
+      block(13, 132, 151, 43, '#e1ede3');
+      text('▣   项目文件', 26, 160, 16, '#246454', 650);
+      text('◷   最近使用', 26, 211, 15, '#597064');
+      text('☆   我的收藏', 26, 259, 15, '#597064');
+      text('项目文件  /  活动物料', 211, 107, 15, '#687e72');
+      text('活动物料', 211, 164, 30, '#20372f', 750);
+      block(842, 132, 122, 43, '#2e6b59');
+      text('导出文件', 868, 160, 16, '#ffffff', 700);
+      block(211, 200, 754, 43, '#f0f4ef');
+      text('文件名称', 237, 227, 14, '#687e72');
+      text('负责人', 648, 227, 14, '#687e72');
+      text('更新时间', 796, 227, 14, '#687e72');
+      const rows = ['活动流程表.xlsx', '会场安排.pdf', '现场执行清单.docx', '活动海报.png', '活动回顾.md'];
+      const shades = ['#dcece1', '#f8e8df', '#e5eaf7', '#f3edd9', '#e8ebdf'];
+      const names = ['林小满', '项目组', '项目组', '项目组', '活动组'];
+      rows.forEach((name, index) => {
+        const y = 272 + index * 66;
+        block(228, y - 16, 35, 35, shades[index]);
+        block(239, y - 9, 13, 19, '#6a8e7d', 2);
+        text(name, 282, y + 8, 17, '#293d34', 650);
+        text(names[index], 648, y + 8, 15, '#52685c');
+        text(`12 月 ${17 - index} 日`, 796, y + 8, 15, '#52685c');
+        rule(y + 35);
+      });
+      if (step > 1) {
+        block(0, 58, 1000, 592, '#18322560', 0);
+        block(240, 130, 520, 390, '#fffefa', 16);
+        text(step === 2 ? '导出设置' : '导出完成', 277, 185, 27, '#20372f', 750);
+        if (step === 2) {
+          text('导出范围', 277, 240, 15, '#53685d', 650);
+          block(277, 255, 446, 52, '#edf3ea');
+          text('已选文件 · 5 个', 296, 287, 18, '#293d34', 650);
+          text('保存位置', 277, 351, 15, '#53685d', 650);
+          block(277, 366, 446, 45, '#f2f4ee');
+          text('下载文件夹', 296, 396, 17, '#293d34');
+        } else {
+          block(277, 218, 446, 105, '#e5f0e7');
+          text('✓   已保存到下载文件夹', 298, 277, 21, '#246454', 700);
+          text('活动物料.zip', 281, 376, 17, '#293d34');
+        }
+        block(605, 438, 118, 46, '#2e6b59');
+        text(step === 2 ? '确认导出' : '完成', step === 2 ? 630 : 648, 468, 17, '#ffffff', 700);
+      }
+      return canvas;
+    }
+
+    const samples = [
+      makeItem(sampleScreenshot(1), '项目文件.png', [
+        { type: 'cover', start: { x: 641, y: 260 }, end: { x: 719, y: 287 } },
+        { type: 'arrow', start: { x: 766, y: 195 }, end: { x: 836, y: 151 } }
+      ]),
+      makeItem(sampleScreenshot(2), '导出设置.png'),
+      makeItem(sampleScreenshot(3), '导出完成.png')
+    ];
+    state.items = samples;
+    state.selected = samples[0].id;
+    render();
+    say('当前是示例截图，添加自己的截图即可开始。');
+  </script>
+</body>
+</html>

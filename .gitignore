@@ -1,0 +1,6 @@
+/.agents-go/
+/.agents/hooks.json
+/.codex/hooks.json
+/.agents/skills/project-resume/
+/.claude/settings.local.json
+/.claude/skills/project-resume/
