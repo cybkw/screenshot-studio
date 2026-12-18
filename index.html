@@ -80,14 +80,22 @@
     .tab:hover { background:#f0f4ed; }
     .history { display:flex; gap:5px; }
     .history button { font-size:17px; }
-    .stage { position:relative; flex:1; min-height:438px; background-color:#edf1e9; background-image:radial-gradient(#c4d1c3 1px,transparent 1px); background-size:16px 16px; display:grid; place-items:center; padding:26px; }
-    .editor-frame { position:relative; width:min(100%, var(--max-view,720px)); }
-    .editor-frame canvas { display:block; width:100%; height:auto; background:#fff; border-radius:4px; box-shadow:0 12px 35px #253a3030; touch-action:none; cursor:crosshair; }
+    .stage { position:relative; flex:1; min-height:438px; min-width:0; background-color:#edf1e9; background-image:radial-gradient(#c4d1c3 1px,transparent 1px); background-size:16px 16px; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; padding:26px; }
+    .editor-viewport { width:100%; max-height:460px; overflow:auto; padding:4px 4px 10px; }
+    .editor-frame { width:calc(min(100%, var(--max-view,720px)) * var(--zoom,1)); margin-inline:auto; }
+    .editor-frame canvas { display:block; width:100%; height:auto; background:#fff; border-radius:3px; box-shadow:0 4px 14px #253a3030; touch-action:none; cursor:crosshair; }
+    .editor-frame canvas[data-mode=select] { cursor:default; }
+    .editor-frame canvas[data-mode=pan] { cursor:grab; }
+    .editor-frame canvas[data-mode=pan]:active { cursor:grabbing; }
     .empty-stage { text-align:center; color:var(--sub); }
     .empty-stage strong { display:block; color:var(--ink); font-size:16px; margin-bottom:4px; }
     .large-preview { height:438px; width:100%; overflow:auto; text-align:center; }
     .large-preview canvas { vertical-align:top; max-width:100%; height:auto; box-shadow:0 8px 24px #253a3030; }
-    .tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; padding:10px 12px; border-top:1px solid var(--line); }
+    .tools { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px 12px; border-top:1px solid var(--line); }
+    .tools select { width:auto; }
+    .context-actions { background:#f7f9f3; }
+    .context-actions input { width:min(100%, 215px); min-height:34px; border:1px solid var(--line); border-radius:7px; padding:5px 8px; background:var(--paper); color:var(--ink); }
+    .preview-controls { justify-content:center; }
     .tool { display:inline-flex; align-items:center; gap:5px; font-size:13px; min-height:34px; }
     .tool[aria-pressed=true] { background:var(--wash); border-color:#b5cbb9; color:var(--green); }
     .tool-shape { display:inline-block; width:12px; height:10px; border:1.6px solid currentColor; border-radius:2px; }
@@ -101,7 +109,7 @@
     .settings { display:grid; gap:9px; padding:0 13px; }
     .setting { min-width:0; display:grid; grid-template-columns:54px minmax(0,1fr); gap:6px; align-items:center; font-size:12px; }
     .setting label, .setting-label { color:var(--sub); }
-    select { min-width:0; width:100%; min-height:34px; background:#fffefa; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:4px 6px; }
+    select, .setting input { min-width:0; width:100%; min-height:34px; background:#fffefa; color:var(--ink); border:1px solid var(--line); border-radius:7px; padding:4px 6px; }
     .formats { display:flex; gap:4px; }
     .formats .button { flex:1; font-size:12px; min-height:34px; padding-block:4px; }
     .formats .button[aria-pressed=true] { color:var(--green); background:var(--wash); border-color:#bbd0bf; }
@@ -179,15 +187,40 @@
           </div>
         </div>
         <div class="stage" id="stage">
-          <div class="editor-frame" id="editor-frame"><canvas id="editor" aria-label="截图编辑区"></canvas></div>
+          <div class="editor-viewport" id="editor-viewport"><div class="editor-frame" id="editor-frame"><canvas id="editor" aria-label="截图编辑区"></canvas></div></div>
           <div class="large-preview" id="large-preview" tabindex="0" aria-label="滚动查看长图" hidden><canvas id="large-canvas" aria-label="长图预览"></canvas></div>
           <div class="empty-stage" id="empty-stage" hidden><strong>添加一张截图开始编辑</strong><p>支持拖入图片、粘贴截图或选取文件</p></div>
         </div>
-        <div class="tools" id="tools" aria-label="标注工具">
-          <button type="button" class="button tool" data-tool="cover" aria-pressed="true"><span class="tool-shape filled" aria-hidden="true"></span>实色打码</button>
-          <button type="button" class="button tool" data-tool="arrow" aria-pressed="false"><span aria-hidden="true">↗</span>箭头</button>
-          <button type="button" class="button tool" data-tool="box" aria-pressed="false"><span class="tool-shape" aria-hidden="true"></span>框选</button>
-          <button type="button" class="button tool" id="clear-marks">清除标注</button>
+        <div id="tools">
+          <div class="tools" role="group" aria-label="标注工具">
+            <button type="button" class="button tool" data-tool="select" aria-pressed="false">选择</button>
+            <button type="button" class="button tool" data-tool="cover" aria-pressed="true"><span class="tool-shape filled" aria-hidden="true"></span>实色打码</button>
+            <button type="button" class="button tool" data-tool="arrow" aria-pressed="false"><span aria-hidden="true">↗</span>箭头</button>
+            <button type="button" class="button tool" data-tool="box" aria-pressed="false"><span class="tool-shape" aria-hidden="true"></span>框选</button>
+            <button type="button" class="button tool" data-tool="text" aria-pressed="false">文字</button>
+            <button type="button" class="button tool" data-tool="number" aria-pressed="false">步骤编号</button>
+            <button type="button" class="button tool" id="clear-marks">清除标注</button>
+          </div>
+          <div class="tools" role="group" aria-label="图片调整">
+            <button type="button" class="button tool" data-tool="crop" aria-pressed="false">裁剪</button>
+            <button type="button" class="button tool" id="rotate" title="顺时针旋转 90°">旋转 90°</button>
+            <select id="zoom" aria-label="画布缩放"><option value="1">适合窗口</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select>
+            <button type="button" class="button tool" data-tool="pan" aria-pressed="false">平移</button>
+          </div>
+          <div class="tools context-actions" id="crop-actions" hidden>
+            <button type="button" class="button tool" id="apply-crop">应用裁剪</button>
+            <button type="button" class="button tool" id="cancel-crop">取消</button>
+          </div>
+          <div class="tools context-actions" id="mark-actions" hidden>
+            <input id="mark-text" type="text" aria-label="标注文字" maxlength="80" placeholder="输入标注文字">
+            <button type="button" class="button tool" id="save-text" hidden>更新文字</button>
+            <button type="button" class="button tool" id="delete-mark" hidden>删除选中标注</button>
+          </div>
+        </div>
+        <div class="tools preview-controls" id="preview-controls" hidden>
+          <button type="button" class="button tool" id="prev-part">上一段</button>
+          <span class="small" id="part-count" aria-live="polite"></span>
+          <button type="button" class="button tool" id="next-part">下一段</button>
         </div>
         <div class="editor-status small"><span id="current-name"></span><span id="tool-hint">在截图上拖动，遮住要隐藏的区域</span></div>
       </section>
@@ -201,9 +234,11 @@
           <div class="setting"><label for="gap">图片间距</label><select id="gap"><option value="0">无间距</option><option value="12" selected>12 像素</option><option value="24">24 像素</option><option value="48">48 像素</option></select></div>
           <div class="setting"><label for="background">底色</label><select id="background"><option value="#ffffff">白色</option><option value="#eaeee8">浅灰绿</option><option value="#202723">深灰</option></select></div>
           <div class="setting"><span class="setting-label" id="format-label">文件格式</span><div class="formats" role="group" aria-labelledby="format-label"><button type="button" class="button" data-format="png" aria-pressed="true">PNG</button><button type="button" class="button" data-format="jpg" aria-pressed="false">JPG</button></div></div>
+          <div class="setting"><label for="split">导出方式</label><select id="split"><option value="single">单张长图</option><option value="parts">按高度分段</option></select></div>
+          <div class="setting" id="part-setting" hidden><label for="part-height">每段高度</label><input id="part-height" type="number" min="256" max="16000" step="1" value="2000" aria-describedby="size"></div>
         </div>
         <div class="export">
-          <button type="button" class="button primary" id="export"><span class="button-symbol" aria-hidden="true">↓</span>导出长图</button>
+          <button type="button" class="button primary" id="export"><span class="button-symbol" aria-hidden="true">↓</span><span id="export-label">导出长图</span></button>
           <p class="small" id="size" aria-live="polite"></p>
         </div>
       </section>
@@ -214,20 +249,29 @@
     'use strict';
     const $ = id => document.getElementById(id);
     const editor = $('editor');
+    const viewport = $('editor-viewport');
     const queue = $('queue');
     const files = $('files');
     const toolButtons = [...document.querySelectorAll('[data-tool]')];
     const formatButtons = [...document.querySelectorAll('[data-format]')];
-    const settings = { width: $('width'), gap: $('gap'), background: $('background') };
-    const limits = { items: 30, sourcePixels: 48_000_000, historyPixels: 64_000_000, outputPixels: 24_000_000, edge: 16_000 };
+    const settings = { width: $('width'), gap: $('gap'), background: $('background'), split: $('split'), partHeight: $('part-height') };
+    const limits = {
+      items: 30, sourcePixels: 48_000_000, historyPixels: 64_000_000, outputPixels: 24_000_000,
+      edge: 16_000, parts: 100, zipBytes: 256 * 1024 * 1024
+    };
     const toolHints = {
+      select: '点击标注后拖动，或拖动手柄调整大小',
       cover: '在截图上拖动，遮住要隐藏的区域',
       arrow: '从箭尾拖到要指向的位置',
-      box: '拖出矩形，框出要强调的位置'
+      box: '拖出矩形，框出要强调的位置',
+      text: '输入文字，再点击截图放置',
+      number: '点击截图放置下一个步骤编号',
+      crop: '拖框选择保留区域，然后应用裁剪',
+      pan: '拖动画布查看放大后的截图'
     };
     const state = {
       items: [], selected: null, demo: true, tool: 'cover', view: 'edit', format: 'png',
-      undo: [], redo: [], drawing: null, exporting: false
+      undo: [], redo: [], drawing: null, crop: null, markIndex: null, zoom: 1, part: 0, exporting: false
     };
     let nextId = 0;
     let imports = Promise.resolve();
@@ -260,7 +304,10 @@
       context.fillStyle = '#e9eee7';
       context.fillRect(0, 0, 106, 76);
       context.drawImage(bitmap, (106 - width) / 2, (76 - height) / 2, width, height);
-      return { id: ++nextId, bitmap, name, thumb: thumb.toDataURL(), marks };
+      return {
+        id: ++nextId, bitmap, name, thumb: thumb.toDataURL(), marks, rotation: 0,
+        frame: { x: 0, y: 0, width: bitmap.width, height: bitmap.height }
+      };
     }
 
     function snapshot() {
@@ -286,6 +333,7 @@
     function changeItems(items, selected = state.selected, demo = state.demo) {
       state.undo.push(snapshot());
       state.redo = [];
+      if (selected !== state.selected) resetEditorSelection();
       Object.assign(state, { items, selected, demo });
       pruneHistory();
       render();
@@ -294,6 +342,7 @@
     function restoreHistory(from, to) {
       if (!state[from].length) return;
       cancelDrawing();
+      resetEditorSelection();
       state[to].push(snapshot());
       Object.assign(state, state[from].pop());
       render();
@@ -320,8 +369,9 @@
         thumbnail.alt = '';
         thumbnail.className = 'item-thumb';
         thumbnail.draggable = false;
-        // A redacted image never uses the unmarked thumbnail in the queue.
-        thumbnail.src = item.marks.some(mark => mark.type === 'cover') ? markedThumb(item) : item.thumb;
+        const { width, height } = item.frame;
+        const edited = item.rotation || width !== item.bitmap.width || height !== item.bitmap.height || item.marks.length;
+        thumbnail.src = edited ? markedThumb(item) : item.thumb;
         const copy = document.createElement('span');
         copy.className = 'item-copy';
         const title = document.createElement('span');
@@ -329,7 +379,7 @@
         title.textContent = item.name;
         const meta = document.createElement('span');
         meta.className = 'meta';
-        meta.textContent = `${index + 1} · ${item.bitmap.width} × ${item.bitmap.height}`;
+        meta.textContent = `${index + 1} · ${width} × ${height}`;
         copy.append(title, meta);
         button.append(thumbnail, copy);
         const remove = document.createElement('button');
@@ -352,38 +402,106 @@
     function markedThumb(item) {
       const thumb = document.createElement('canvas');
       const context = canvasSize(thumb, 106, 76);
-      const scale = Math.min(106 / item.bitmap.width, 76 / item.bitmap.height);
-      const width = Math.max(1, Math.round(item.bitmap.width * scale));
-      const height = Math.max(1, Math.round(item.bitmap.height * scale));
+      const scale = Math.min(106 / item.frame.width, 76 / item.frame.height);
+      const width = Math.max(1, Math.round(item.frame.width * scale));
+      const height = Math.max(1, Math.round(item.frame.height * scale));
       context.fillStyle = '#e9eee7';
       context.fillRect(0, 0, 106, 76);
       paintImage(context, item, Math.floor((106 - width) / 2), Math.floor((76 - height) / 2), width, height);
       return thumb.toDataURL();
     }
 
-    function paintImage(context, item, x, y, width, height, draft, source = item.bitmap, background = '#ffffff') {
+    const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+    function markBounds({ start, end }) {
+      return {
+        x: Math.min(start.x, end.x), y: Math.min(start.y, end.y),
+        width: Math.abs(start.x - end.x), height: Math.abs(start.y - end.y)
+      };
+    }
+
+    function rectPoints({ x, y, width, height }) {
+      return { start: { x, y }, end: { x: x + width, y: y + height } };
+    }
+
+    function turnRect({ x, y, width, height }, fullHeight) {
+      return { x: fullHeight - y - height, y: x, width: height, height: width };
+    }
+
+    function orientedSize(item) {
+      return item.rotation % 2
+        ? { width: item.bitmap.height, height: item.bitmap.width }
+        : { width: item.bitmap.width, height: item.bitmap.height };
+    }
+
+    function paintSource(context, item, x, y, width, height) {
+      let crop = item.frame;
+      let size = orientedSize(item);
+      const inverseTurns = (4 - item.rotation) % 4;
+      for (let turn = 0; turn < inverseTurns; turn++) {
+        crop = turnRect(crop, size.height);
+        size = { width: size.height, height: size.width };
+      }
+      const sideways = item.rotation % 2;
+      const drawWidth = sideways ? height : width;
+      const drawHeight = sideways ? width : height;
+      context.save();
+      context.translate(x + width / 2, y + height / 2);
+      context.rotate(item.rotation * Math.PI / 2);
+      context.drawImage(item.bitmap, crop.x, crop.y, crop.width, crop.height,
+        -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      context.restore();
+    }
+
+    function paintLabel(context, mark, x, y, width, height) {
+      if (width < 1 || height < 1) return;
+      const rotation = mark.rotation ?? 0;
+      const sideways = rotation % 2;
+      const labelWidth = sideways ? height : width;
+      const labelHeight = sideways ? width : height;
+      context.save();
+      context.translate(x + width / 2, y + height / 2);
+      context.rotate(rotation * Math.PI / 2);
+      context.beginPath();
+      context.roundRect(-labelWidth / 2, -labelHeight / 2, labelWidth, labelHeight,
+        Math.min(labelWidth, labelHeight) * (mark.type === 'number' ? .5 : .2));
+      context.fillStyle = '#a83929';
+      context.fill();
+      context.font = `700 ${labelHeight * .63}px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
+      context.fillStyle = '#ffffff';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.fillText(mark.text, 0, 0, labelWidth * .86);
+      context.restore();
+    }
+
+    function paintImage(context, item, x, y, width, height, source = null, background = '#ffffff') {
       context.save();
       context.beginPath();
       context.rect(x, y, width, height);
       context.clip();
       context.fillStyle = background;
       context.fillRect(x, y, width, height);
-      context.drawImage(source, x, y, width, height);
-      const marks = draft ? [...item.marks, draft] : item.marks;
-      const scaleX = width / item.bitmap.width;
-      const scaleY = height / item.bitmap.height;
+      if (source) context.drawImage(source, x, y, width, height);
+      else paintSource(context, item, x, y, width, height);
+      const scaleX = width / item.frame.width;
+      const scaleY = height / item.frame.height;
       const line = Math.max(1, Math.min(width, height) * .009);
       context.strokeStyle = '#de5541';
       context.fillStyle = '#de5541';
       context.lineWidth = line;
       context.lineCap = 'round';
       context.lineJoin = 'round';
-      for (const mark of marks) {
+      for (const mark of item.marks) {
         if (mark.type === 'cover') continue;
         const x1 = x + mark.start.x * scaleX;
         const y1 = y + mark.start.y * scaleY;
         const x2 = x + mark.end.x * scaleX;
         const y2 = y + mark.end.y * scaleY;
+        if (mark.type === 'text' || mark.type === 'number') {
+          paintLabel(context, mark, Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+          continue;
+        }
         if (mark.type === 'box') {
           context.strokeRect(x1, y1, x2 - x1, y2 - y1);
           continue;
@@ -403,7 +521,7 @@
       }
       // Cover the outermost pixels too and keep all annotations underneath the opaque blocks.
       context.fillStyle = '#192420';
-      for (const { type, start, end } of marks) {
+      for (const { type, start, end } of item.marks) {
         if (type !== 'cover') continue;
         const left = Math.floor(x + Math.min(start.x, end.x) * scaleX);
         const top = Math.floor(y + Math.min(start.y, end.y) * scaleY);
@@ -417,106 +535,196 @@
     function drawEditor() {
       const item = selectedItem();
       if (!item || state.view !== 'edit') return;
-      const { width, height } = item.bitmap;
+      const { width, height } = item.frame;
       const scale = Math.min(1, 1440 / Math.max(width, height));
       const viewWidth = Math.max(1, Math.round(width * scale));
       const viewHeight = Math.max(1, Math.round(height * scale));
       // Fit tall phone screenshots while keeping wide screenshots readable.
       $('editor-frame').style.setProperty('--max-view', `${Math.min(960, 410 * viewWidth / viewHeight)}px`);
+      $('editor-frame').style.setProperty('--zoom', state.zoom);
       const context = canvasSize(editor, viewWidth, viewHeight);
-      paintImage(context, item, 0, 0, viewWidth, viewHeight, state.drawing?.mark);
+      const drawing = state.drawing;
+      const marks = drawing?.mark && drawing.tool !== 'crop'
+        ? drawing.tool === 'select'
+          ? item.marks.map((mark, index) => index === state.markIndex ? drawing.mark : mark)
+          : [...item.marks, drawing.mark]
+        : item.marks;
+      paintImage(context, { ...item, marks }, 0, 0, viewWidth, viewHeight);
+      if (state.tool === 'crop') {
+        const crop = drawing?.tool === 'crop' ? markBounds(drawing.mark) : state.crop;
+        if (crop) paintCropGuide(context, crop, width, height);
+      }
+      if (state.tool === 'select' && marks[state.markIndex]) paintMarkSelection(context, marks[state.markIndex], item.frame);
     }
 
     function getLayout(items = state.items) {
       if (!items.length) return null;
       const width = settings.width.value === 'original'
-        ? Math.max(...items.map(item => item.bitmap.width))
+        ? Math.max(...items.map(item => item.frame.width))
         : Number(settings.width.value);
       const gap = Number(settings.gap.value);
-      const heights = items.map(item => width * item.bitmap.height / item.bitmap.width);
+      const heights = items.map(({ frame }) => width * frame.height / frame.width);
       const rawHeight = heights.reduce((sum, height) => sum + height, 0) + gap * (items.length - 1);
       const reserve = items.length * 2;
-      const scale = Math.min(1, limits.edge / width, (limits.edge - reserve) / rawHeight,
+      const split = settings.split.value === 'parts';
+      const scale = split ? 1 : Math.min(1, limits.edge / width, (limits.edge - reserve) / rawHeight,
         Math.sqrt((limits.outputPixels - reserve * limits.edge) / (width * rawHeight)));
+      const scaledGap = Math.round(gap * scale);
+      let height = 0;
+      const rows = heights.map((raw, index) => {
+        const top = height;
+        const bottom = top + Math.max(1, Math.round(raw * scale));
+        height = bottom + (index < items.length - 1 ? scaledGap : 0);
+        return { top, bottom };
+      });
+      const outputWidth = Math.max(1, Math.floor(width * scale));
+      const requested = settings.partHeight.valueAsNumber;
+      const segmentHeight = split ? Math.min(requested, Math.floor(limits.outputPixels / outputWidth)) : height;
+      let error = '';
+      let parts = [];
+      if (split && (!settings.partHeight.validity.valid || !Number.isInteger(requested))) {
+        error = '请输入 256–16000 像素的分段高度';
+      } else {
+        parts = getParts(rows, height, segmentHeight);
+        if (!parts.length) error = `分段超过 ${limits.parts} 段，请增加每段高度、减小宽度或减少截图`;
+      }
       return {
-        width: Math.max(1, Math.floor(width * scale)),
-        heights: heights.map(height => Math.max(1, Math.round(height * scale))),
-        gap: Math.round(gap * scale), reduced: scale < 1,
-        background: settings.background.value
+        width: outputWidth, height, rows, parts, split, error, reduced: scale < 1,
+        capped: split && segmentHeight < requested, segmentHeight, background: settings.background.value
       };
     }
 
-    function paintStack(canvas, items, layout, maxWidth = layout.width, maxHeight = limits.edge, coverBeforeScaling = false) {
-      const fullHeight = layout.heights.reduce((sum, height) => sum + height, 0) + layout.gap * (items.length - 1);
-      const scale = Math.min(1, maxWidth / layout.width, maxHeight / fullHeight);
+    function getParts(rows, height, limit) {
+      const parts = [];
+      let top = 0;
+      while (top < height) {
+        if (parts.length >= limits.parts) return [];
+        const max = Math.min(height, top + limit);
+        // Keep the gap with the preceding screenshot when cutting at a seam.
+        const seam = rows.findLast(row => row.top > top && row.top <= max);
+        const bottom = max === height ? height : (seam?.top ?? max);
+        parts.push({ top, bottom });
+        top = bottom;
+      }
+      return parts;
+    }
+
+    function paintStack(canvas, items, layout, part, maxWidth, maxHeight, sourceCache = null) {
+      const partHeight = part.bottom - part.top;
+      const scale = Math.min(1, maxWidth / layout.width, maxHeight / partHeight);
       const width = Math.max(1, Math.round(layout.width * scale));
-      const height = Math.max(1, Math.round(fullHeight * scale));
+      const height = Math.max(1, Math.round(partHeight * scale));
       const context = canvasSize(canvas, width, height);
       context.fillStyle = layout.background;
       context.fillRect(0, 0, width, height);
-      let y = 0;
-      const scratch = coverBeforeScaling ? document.createElement('canvas') : null;
-      try {
-        items.forEach((item, index) => {
-          const top = Math.round(y * scale);
-          const bottom = Math.round((y + layout.heights[index]) * scale);
-          y += layout.heights[index] + layout.gap;
-          if (bottom <= top) return;
-          const covers = scratch && item.marks.filter(mark => mark.type === 'cover');
-          let source = item.bitmap;
-          if (covers?.length) {
-            // Remove covered source pixels before resizing can interpolate them at the edges.
-            const original = canvasSize(scratch, source.width, source.height);
-            paintImage(original, { ...item, marks: covers }, 0, 0, source.width, source.height, undefined, source, layout.background);
-            source = scratch;
+      items.forEach((item, index) => {
+        const row = layout.rows[index];
+        if (row.bottom <= part.top || row.top >= part.bottom) return;
+        const top = Math.round((row.top - part.top) * scale);
+        const bottom = Math.round((row.bottom - part.top) * scale);
+        if (bottom <= top) return;
+        let source = null;
+        if (sourceCache) {
+          const { frame } = item;
+          const size = orientedSize(item);
+          const covers = item.marks.filter(mark => mark.type === 'cover');
+          if (covers.length || frame.width !== size.width || frame.height !== size.height) {
+            // Restrict the source pixels before scaling so interpolation cannot sample beyond a crop or cover.
+            source = sourceCache.canvas;
+            if (sourceCache.item !== item) {
+              const original = canvasSize(source, frame.width, frame.height);
+              paintImage(original, { ...item, marks: covers }, 0, 0, frame.width, frame.height, null, layout.background);
+              sourceCache.item = item;
+            }
           }
-          paintImage(context, item, 0, top, width, bottom - top, undefined, source, layout.background);
-        });
-      } finally {
-        if (scratch) scratch.width = scratch.height = 1;
-      }
-      return fullHeight;
+        }
+        paintImage(context, item, 0, top, width, bottom - top, source, layout.background);
+      });
     }
 
     function renderOutput() {
       const layout = getLayout();
-      $('mini-canvas').hidden = !layout;
-      $('mini-empty').hidden = Boolean(layout);
-      $('export').disabled = !layout || state.exporting;
+      const split = settings.split.value === 'parts';
+      $('part-setting').hidden = !split;
+      $('export-label').textContent = split ? '下载分段 ZIP' : '导出长图';
+      $('mini-canvas').hidden = !layout || Boolean(layout.error);
+      $('mini-empty').hidden = Boolean(layout && !layout.error);
+      $('mini-empty').textContent = layout?.error ? '调整导出设置后预览' : '添加截图后预览';
+      $('export').disabled = !layout || Boolean(layout.error) || state.exporting;
+      $('preview-controls').hidden = true;
+      $('large-canvas').hidden = Boolean(layout?.error);
       if (!layout) {
         $('size').textContent = '';
         return;
       }
-      const height = paintStack($('mini-canvas'), state.items, layout, 220, 135);
-      if (state.view === 'preview') paintStack($('large-canvas'), state.items, layout, 720, 11000);
-      $('size').textContent = `${layout.width} × ${height} 像素${layout.reduced ? ' · 已缩小以便导出' : ''}`;
+      if (layout.error) {
+        $('size').textContent = layout.error;
+        return;
+      }
+      const { parts } = layout;
+      state.part = clamp(state.part, 0, parts.length - 1);
+      paintStack($('mini-canvas'), state.items, layout, { top: 0, bottom: layout.height }, 220, 135);
+      if (state.view === 'preview') {
+        paintStack($('large-canvas'), state.items, layout, parts[state.part], 720, 11000);
+        $('preview-controls').hidden = parts.length < 2;
+        $('prev-part').disabled = state.part === 0;
+        $('next-part').disabled = state.part === parts.length - 1;
+        $('part-count').textContent = `第 ${state.part + 1} / ${parts.length} 段`;
+      }
+      $('size').textContent = split
+        ? `${parts.length} 段 · 宽 ${layout.width} 像素${layout.capped ? ` · 每段最多 ${layout.segmentHeight} 像素` : ''}`
+        : `${layout.width} × ${layout.height} 像素${layout.reduced ? ' · 已缩小以便导出' : ''}`;
     }
 
     function render() {
       const item = selectedItem();
       const editing = state.view === 'edit';
       renderQueue();
-      $('editor-frame').hidden = !item || !editing;
+      viewport.hidden = !item || !editing;
       $('large-preview').hidden = !state.items.length || editing;
       $('empty-stage').hidden = Boolean(state.items.length);
       $('tools').hidden = !editing;
       $('undo').disabled = !state.undo.length;
       $('redo').disabled = !state.redo.length;
-      $('clear-marks').disabled = !item?.marks.length;
       $('edit-view').setAttribute('aria-pressed', editing);
       $('preview-view').setAttribute('aria-pressed', !editing);
       $('current-name').textContent = editing ? (item?.name || '尚未添加截图') : '长图预览';
-      $('tool-hint').textContent = editing ? (item ? toolHints[state.tool] : '') : (item ? '滚动查看完整拼接结果' : '');
-      for (const button of toolButtons) {
-        button.disabled = !item;
-        button.setAttribute('aria-pressed', state.tool === button.dataset.tool);
-      }
+      renderEditorControls();
       drawEditor();
       renderOutput();
     }
 
+    function renderEditorControls() {
+      const item = selectedItem();
+      const selection = state.tool === 'select' ? item?.marks[state.markIndex] : null;
+      const editText = selection?.type === 'text';
+      const createText = state.tool === 'text';
+      editor.dataset.mode = state.tool;
+      $('clear-marks').disabled = !item?.marks.length;
+      $('rotate').disabled = !item;
+      $('zoom').disabled = !item;
+      $('crop-actions').hidden = !item || state.tool !== 'crop';
+      $('apply-crop').disabled = !state.crop;
+      $('mark-actions').hidden = !item || !(selection || createText);
+      $('mark-text').hidden = !(createText || editText);
+      $('save-text').hidden = !editText;
+      $('delete-mark').hidden = !selection;
+      $('tool-hint').textContent = state.view === 'edit' && item ? toolHints[state.tool] : '';
+      for (const button of toolButtons) {
+        button.disabled = !item || (button.dataset.tool === 'pan' && state.zoom === 1);
+        button.setAttribute('aria-pressed', state.tool === button.dataset.tool);
+      }
+    }
+
+    function resetEditorSelection() {
+      state.markIndex = null;
+      state.crop = null;
+    }
+
     function selectItem(id) {
       cancelDrawing();
+      resetEditorSelection();
+      if (id !== state.selected) viewport.scrollTo(0, 0);
       state.selected = id;
       state.view = 'edit';
       render();
@@ -548,15 +756,180 @@
       say('已从队列移除，可撤销');
     }
 
+    function updateItem(item, changes) {
+      changeItems(state.items.map(entry => entry.id === item.id ? { ...entry, ...changes } : entry));
+    }
+
     function updateMarks(item, marks) {
-      changeItems(state.items.map(entry => entry.id === item.id ? { ...entry, marks } : entry));
+      updateItem(item, { marks });
+    }
+
+    function moveMark(mark, dx, dy) {
+      return {
+        ...mark, start: { x: mark.start.x + dx, y: mark.start.y + dy },
+        end: { x: mark.end.x + dx, y: mark.end.y + dy }
+      };
+    }
+
+    function rotateSelected() {
+      const item = selectedItem();
+      if (!item) return;
+      cancelDrawing();
+      resetEditorSelection();
+      const frame = turnRect(item.frame, orientedSize(item).height);
+      const rotatePoint = ({ x, y }) => ({ x: item.frame.height - y, y: x });
+      const marks = item.marks.map(mark => ({
+        ...mark, start: rotatePoint(mark.start), end: rotatePoint(mark.end),
+        rotation: ((mark.rotation ?? 0) + 1) % 4
+      }));
+      updateItem(item, { frame, marks, rotation: (item.rotation + 1) % 4 });
+      say('已顺时针旋转 90°，可撤销');
+    }
+
+    function applyCrop() {
+      const item = selectedItem();
+      const area = state.crop;
+      if (!item || !area) return;
+      const x = Math.floor(area.x);
+      const y = Math.floor(area.y);
+      const width = Math.min(item.frame.width, Math.ceil(area.x + area.width)) - x;
+      const height = Math.min(item.frame.height, Math.ceil(area.y + area.height)) - y;
+      resetEditorSelection();
+      state.tool = 'select';
+      if (width === item.frame.width && height === item.frame.height) {
+        render();
+        return;
+      }
+      const frame = { x: item.frame.x + x, y: item.frame.y + y, width, height };
+      const marks = item.marks.map(mark => moveMark(mark, -x, -y)).filter(mark => {
+        const bounds = markBounds(mark);
+        return bounds.x < width && bounds.y < height && bounds.x + bounds.width > 0 && bounds.y + bounds.height > 0;
+      });
+      updateItem(item, { frame, marks });
+      viewport.scrollTo(0, 0);
+      say('已裁剪截图，可撤销');
+    }
+
+    function paintCropGuide(context, crop, width, height) {
+      const xScale = editor.width / width;
+      const yScale = editor.height / height;
+      const area = [crop.x * xScale, crop.y * yScale, crop.width * xScale, crop.height * yScale];
+      context.save();
+      context.beginPath();
+      context.rect(0, 0, editor.width, editor.height);
+      context.rect(...area);
+      context.fillStyle = '#10271fac';
+      context.fill('evenodd');
+      context.strokeStyle = '#ffffff';
+      context.lineWidth = Math.max(1, editor.width / editor.clientWidth * 2);
+      context.strokeRect(...area);
+      context.restore();
+    }
+
+    function markHandles(mark) {
+      if (mark.type === 'arrow') return [mark.start, mark.end];
+      const { x, y, width, height } = markBounds(mark);
+      return [{ x, y }, { x: x + width, y }, { x: x + width, y: y + height }, { x, y: y + height }];
+    }
+
+    function paintMarkSelection(context, mark, frame) {
+      const xScale = editor.width / frame.width;
+      const yScale = editor.height / frame.height;
+      const unit = editor.width / editor.clientWidth;
+      const bounds = markBounds(mark);
+      context.save();
+      context.strokeStyle = '#216450';
+      context.fillStyle = '#ffffff';
+      context.lineWidth = 1.5 * unit;
+      if (mark.type !== 'arrow') {
+        context.setLineDash([4 * unit, 3 * unit]);
+        context.strokeRect(bounds.x * xScale, bounds.y * yScale, bounds.width * xScale, bounds.height * yScale);
+        context.setLineDash([]);
+      }
+      for (const point of markHandles(mark)) {
+        context.beginPath();
+        context.arc(point.x * xScale, point.y * yScale, 4 * unit, 0, Math.PI * 2);
+        context.fill();
+        context.stroke();
+      }
+      context.restore();
+    }
+
+    function hitMark(mark, point, tolerance) {
+      if (mark.type === 'arrow') {
+        const dx = mark.end.x - mark.start.x;
+        const dy = mark.end.y - mark.start.y;
+        const length = dx * dx + dy * dy;
+        const position = length ? clamp(((point.x - mark.start.x) * dx + (point.y - mark.start.y) * dy) / length, 0, 1) : 0;
+        return Math.hypot(point.x - mark.start.x - dx * position, point.y - mark.start.y - dy * position) <= tolerance;
+      }
+      const bounds = markBounds(mark);
+      return point.x >= bounds.x - tolerance && point.x <= bounds.x + bounds.width + tolerance
+        && point.y >= bounds.y - tolerance && point.y <= bounds.y + bounds.height + tolerance;
+    }
+
+    function selectedHandle(mark, point, tolerance) {
+      if (!mark) return -1;
+      const distances = markHandles(mark).map(handle => Math.hypot(handle.x - point.x, handle.y - point.y));
+      const closest = Math.min(...distances);
+      return closest <= tolerance ? distances.indexOf(closest) : -1;
+    }
+
+    function validShape(mark) {
+      const { width, height } = markBounds(mark);
+      return mark.type === 'arrow' ? Math.hypot(width, height) >= 2 : width >= 1 && height >= 1;
+    }
+
+    function adjustMark(drawing, point, frame) {
+      const mark = drawing.original;
+      const { handle, anchor } = drawing;
+      if (handle >= 0) {
+        const changed = mark.type === 'arrow'
+          ? { ...mark, [handle === 0 ? 'start' : 'end']: point }
+          : { ...mark, start: markHandles(mark)[(handle + 2) % 4], end: point };
+        return validShape(changed) ? changed : drawing.mark;
+      }
+      const bounds = markBounds(mark);
+      const dx = clamp(point.x - anchor.x, Math.min(0, -bounds.x), Math.max(0, frame.width - bounds.x - bounds.width));
+      const dy = clamp(point.y - anchor.y, Math.min(0, -bounds.y), Math.max(0, frame.height - bounds.y - bounds.height));
+      return moveMark(mark, dx, dy);
+    }
+
+    function placeLabel(item, point, type) {
+      const text = type === 'text' ? $('mark-text').value.trim() : String(nextStepNumber());
+      if (!text) {
+        $('mark-text').focus();
+        return;
+      }
+      const { width, height } = item.frame;
+      const fontHeight = Math.min(height, width, Math.max(24, Math.min(width, height) * .065));
+      let labelWidth = fontHeight;
+      if (type === 'text') {
+        const context = editor.getContext('2d');
+        context.save();
+        context.font = `700 ${fontHeight * .63}px "PingFang SC", "Microsoft YaHei", system-ui, sans-serif`;
+        labelWidth = Math.min(width, Math.max(fontHeight, context.measureText(text).width / .86 + 2));
+        context.restore();
+      }
+      const position = {
+        x: clamp(point.x - (type === 'number' ? fontHeight / 2 : 0), 0, width - labelWidth),
+        y: clamp(point.y - fontHeight / 2, 0, height - fontHeight)
+      };
+      const mark = { type, text, ...rectPoints({ ...position, width: labelWidth, height: fontHeight }) };
+      updateMarks(item, [...item.marks, mark]);
+      say(type === 'number' ? `已添加步骤 ${text}` : '已添加文字标注');
+    }
+
+    function nextStepNumber() {
+      const numbers = state.items.flatMap(item => item.marks.filter(mark => mark.type === 'number').map(mark => Number(mark.text)));
+      return Math.max(0, ...numbers) + 1;
     }
 
     function editorPoint(event, item) {
       const rect = editor.getBoundingClientRect();
       return {
-        x: Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width)) * item.bitmap.width,
-        y: Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)) * item.bitmap.height
+        x: clamp((event.clientX - rect.left) / rect.width, 0, 1) * item.frame.width,
+        y: clamp((event.clientY - rect.top) / rect.height, 0, 1) * item.frame.height
       };
     }
 
@@ -572,24 +945,73 @@
       const item = selectedItem();
       if (!item || state.drawing || event.button !== 0) return;
       const point = editorPoint(event, item);
-      state.drawing = { pointer: event.pointerId, id: item.id, mark: { type: state.tool, start: point, end: point } };
+      const tool = state.tool;
+      const drawing = { pointer: event.pointerId, tool, anchor: point };
+      if (tool === 'select') {
+        const tolerance = 8 * item.frame.width / editor.clientWidth;
+        const selected = item.marks[state.markIndex];
+        const handle = selectedHandle(selected, point, tolerance);
+        if (handle < 0) {
+          const cover = item.marks.findLastIndex(mark => mark.type === 'cover' && hitMark(mark, point, tolerance));
+          state.markIndex = cover >= 0 ? cover : item.marks.findLastIndex(mark => hitMark(mark, point, tolerance));
+        }
+        const mark = item.marks[state.markIndex];
+        $('mark-text').value = mark?.type === 'text' ? mark.text : '';
+        renderEditorControls();
+        drawEditor();
+        if (!mark) return;
+        Object.assign(drawing, { mark, original: mark, handle });
+      } else if (tool === 'pan') {
+        drawing.pan = { x: event.clientX + viewport.scrollLeft, y: event.clientY + viewport.scrollTop };
+      } else if (tool !== 'text' && tool !== 'number') {
+        drawing.mark = { type: tool, start: point, end: point };
+      }
+      state.drawing = drawing;
       editor.setPointerCapture(event.pointerId);
     });
+
+    function movePointer(event) {
+      const drawing = state.drawing;
+      const item = selectedItem();
+      if (drawing.tool === 'pan') {
+        viewport.scrollTo(drawing.pan.x - event.clientX, drawing.pan.y - event.clientY);
+      } else if (drawing.tool === 'select') {
+        const point = editorPoint(event, item);
+        if ((point.x !== drawing.anchor.x || point.y !== drawing.anchor.y) && !drawing.moved) drawing.moved = true;
+        if (drawing.moved) drawing.mark = adjustMark(drawing, point, item.frame);
+      } else if (drawing.mark) {
+        drawing.mark.end = editorPoint(event, item);
+      }
+    }
+
     editor.addEventListener('pointermove', event => {
       if (state.drawing?.pointer !== event.pointerId) return;
-      state.drawing.mark.end = editorPoint(event, selectedItem());
-      drawEditor();
+      movePointer(event);
+      if (state.drawing.mark) drawEditor();
     });
     editor.addEventListener('pointerup', event => {
       const drawing = state.drawing;
       if (drawing?.pointer !== event.pointerId) return;
       const item = selectedItem();
-      const mark = drawing.mark;
-      mark.end = editorPoint(event, item);
+      movePointer(event);
       cancelDrawing();
-      const dx = Math.abs(mark.end.x - mark.start.x);
-      const dy = Math.abs(mark.end.y - mark.start.y);
-      if (mark.type === 'arrow' ? Math.hypot(dx, dy) < 2 : dx < 1 || dy < 1) return;
+      const { tool, mark } = drawing;
+      if (tool === 'pan') return;
+      if (tool === 'text' || tool === 'number') {
+        placeLabel(item, editorPoint(event, item), tool);
+        return;
+      }
+      if (!validShape(mark)) return;
+      if (tool === 'crop') {
+        state.crop = markBounds(mark);
+        renderEditorControls();
+        drawEditor();
+        return;
+      }
+      if (tool === 'select') {
+        if (drawing.moved) updateMarks(item, item.marks.map((entry, index) => index === state.markIndex ? mark : entry));
+        return;
+      }
       updateMarks(item, [...item.marks, mark]);
       say(mark.type === 'cover' ? '已添加实色打码' : '已添加标注');
     });
@@ -648,36 +1070,112 @@
       say(message + extra, errors.length ? 'error' : '');
     }
 
+    function downloadFile(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    }
+
+    const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
+      let crc = index;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+      return crc;
+    });
+
+    async function createZip(entries) {
+      const files = [];
+      const directory = [];
+      const encoder = new TextEncoder();
+      let offset = 0;
+      let directorySize = 0;
+      for (const { name, blob } of entries) {
+        const filename = encoder.encode(name);
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        let crc = 0xffffffff;
+        for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+        crc = (crc ^ 0xffffffff) >>> 0;
+
+        // ZIP method 0 stores the already compressed PNG or JPEG bytes.
+        const local = new DataView(new ArrayBuffer(30));
+        local.setUint32(0, 0x04034b50, true);
+        local.setUint16(4, 20, true);
+        local.setUint16(12, 33, true);
+        local.setUint32(14, crc, true);
+        local.setUint32(18, blob.size, true);
+        local.setUint32(22, blob.size, true);
+        local.setUint16(26, filename.length, true);
+        files.push(local.buffer, filename, blob);
+
+        const central = new DataView(new ArrayBuffer(46));
+        central.setUint32(0, 0x02014b50, true);
+        central.setUint16(4, 20, true);
+        central.setUint16(6, 20, true);
+        central.setUint16(14, 33, true);
+        central.setUint32(16, crc, true);
+        central.setUint32(20, blob.size, true);
+        central.setUint32(24, blob.size, true);
+        central.setUint16(28, filename.length, true);
+        central.setUint32(42, offset, true);
+        directory.push(central.buffer, filename);
+        offset += local.byteLength + filename.length + blob.size;
+        directorySize += central.byteLength + filename.length;
+      }
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true);
+      end.setUint16(8, entries.length, true);
+      end.setUint16(10, entries.length, true);
+      end.setUint32(12, directorySize, true);
+      end.setUint32(16, offset, true);
+      return new Blob([...files, ...directory, end.buffer], { type: 'application/zip' });
+    }
+
     async function exportStack() {
       const layout = getLayout();
-      if (!layout || state.exporting) return;
-      if (state.drawing) return;
+      if (!layout || layout.error || state.exporting || state.drawing) return;
       const items = state.items;
       const format = state.format;
+      const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
       state.exporting = true;
       $('export').disabled = true;
       say('正在生成长图…');
       const canvas = document.createElement('canvas');
+      const sourceCache = { canvas: document.createElement('canvas'), item: null };
       try {
-        const height = paintStack(canvas, items, layout, layout.width, limits.edge, true);
-        const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
-        const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, .94));
-        if (!blob || blob.type !== mime) throw new Error('无法编码图片');
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `截图长图-${layout.width}x${height}.${format}`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 30_000);
-        say(`已生成 ${format.toUpperCase()} 长图（${layout.width} × ${height}）`);
+        const entries = [];
+        let totalBytes = 0;
+        for (const [index, part] of layout.parts.entries()) {
+          if (layout.split) say(`正在生成第 ${index + 1} / ${layout.parts.length} 段…`);
+          paintStack(canvas, items, layout, part, layout.width, part.bottom - part.top, sourceCache);
+          const blob = await new Promise(resolve => canvas.toBlob(resolve, mime, .94));
+          if (!blob || blob.type !== mime) throw new Error('无法编码图片');
+          if (!layout.split) {
+            downloadFile(blob, `截图长图-${canvas.width}x${canvas.height}.${format}`);
+            say(`已生成 ${format.toUpperCase()} 长图（${canvas.width} × ${canvas.height}）`);
+            return;
+          }
+          totalBytes += blob.size;
+          if (totalBytes > limits.zipBytes) {
+            say('分段图片超过 256 MB，请改用 JPG、减小宽度或减少截图。', 'error');
+            return;
+          }
+          const number = String(index + 1).padStart(3, '0');
+          entries.push({ name: `part-${number}-${canvas.width}x${canvas.height}.${format}`, blob });
+        }
+        say('正在打包分段图片…');
+        downloadFile(await createZip(entries), `截图长图-${entries.length}段.zip`);
+        say(`已生成包含 ${entries.length} 张 ${format.toUpperCase()} 图片的 ZIP`);
       } catch {
         say('导出失败，请尝试较小的宽度或减少截图。', 'error');
       } finally {
         canvas.width = canvas.height = 1;
+        sourceCache.canvas.width = sourceCache.canvas.height = 1;
         state.exporting = false;
-        $('export').disabled = !state.items.length;
+        renderOutput();
       }
     }
 
@@ -852,24 +1350,81 @@
       const item = selectedItem();
       if (!item?.marks.length) return;
       cancelDrawing();
+      state.markIndex = null;
       updateMarks(item, []);
       say('已清除本张标注，可撤销');
     });
     for (const button of toolButtons) {
       button.addEventListener('click', () => {
         cancelDrawing();
+        resetEditorSelection();
         state.tool = button.dataset.tool;
+        if (state.tool === 'text') $('mark-text').value = '';
         render();
+        if (state.tool === 'text') $('mark-text').focus();
       });
     }
+    $('rotate').addEventListener('click', rotateSelected);
+    $('zoom').addEventListener('change', event => {
+      cancelDrawing();
+      state.zoom = Number(event.target.value);
+      if (state.zoom === 1 && state.tool === 'pan') state.tool = 'select';
+      renderEditorControls();
+      drawEditor();
+      viewport.scrollTo(0, 0);
+    });
+    $('apply-crop').addEventListener('click', applyCrop);
+    $('cancel-crop').addEventListener('click', () => {
+      cancelDrawing();
+      resetEditorSelection();
+      state.tool = 'select';
+      render();
+    });
+    $('delete-mark').addEventListener('click', () => {
+      const item = selectedItem();
+      const index = state.markIndex;
+      if (!item?.marks[index]) return;
+      cancelDrawing();
+      state.markIndex = null;
+      updateMarks(item, item.marks.filter((_, position) => position !== index));
+      say('已删除标注，可撤销');
+    });
+    $('save-text').addEventListener('click', () => {
+      const item = selectedItem();
+      const mark = item?.marks[state.markIndex];
+      if (mark?.type !== 'text') return;
+      const text = $('mark-text').value.trim();
+      if (!text) {
+        say('请输入标注文字', 'error');
+        $('mark-text').focus();
+        return;
+      }
+      if (text === mark.text) return;
+      updateMarks(item, item.marks.map(entry => entry === mark ? { ...mark, text } : entry));
+      say('已更新文字标注');
+    });
     for (const view of ['edit', 'preview']) {
       $(`${view}-view`).addEventListener('click', () => {
         cancelDrawing();
+        resetEditorSelection();
         state.view = view;
         render();
       });
     }
-    for (const control of Object.values(settings)) control.addEventListener('change', renderOutput);
+    for (const control of Object.values(settings)) {
+      control.addEventListener(control === settings.partHeight ? 'input' : 'change', () => {
+        state.part = 0;
+        $('large-preview').scrollTop = 0;
+        renderOutput();
+      });
+    }
+    for (const [id, direction] of [['prev-part', -1], ['next-part', 1]]) {
+      $(id).addEventListener('click', () => {
+        state.part += direction;
+        $('large-preview').scrollTop = 0;
+        renderOutput();
+      });
+    }
     for (const button of formatButtons) {
       button.addEventListener('click', () => {
         state.format = button.dataset.format;
@@ -881,6 +1436,9 @@
       if (event.key === 'Escape') {
         cancelDrawing();
         endSort();
+        resetEditorSelection();
+        renderEditorControls();
+        drawEditor();
       }
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.target.closest?.('input,select,textarea,[contenteditable=true]')) return;
       const key = event.key.toLowerCase();
